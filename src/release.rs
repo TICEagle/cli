@@ -45,7 +45,7 @@ fn extension(filename: &str) -> String {
         .unwrap_or_default()
 }
 
-fn is_calculator_file(filename: &str) -> bool {
+pub fn is_calculator_file(filename: &str) -> bool {
     CALCULATOR_EXTENSIONS.contains(&extension(filename).as_str())
 }
 
@@ -78,7 +78,7 @@ fn valid_filename(filename: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
-fn read_limited(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
+pub fn read_limited(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     let mut content = Vec::new();
     File::open(path)?
         .take(limit as u64 + 1)

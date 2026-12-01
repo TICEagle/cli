@@ -19,6 +19,7 @@ const TWO_BYTE_TOKEN_FIRST: &[u8] = &[
 ];
 const LIBRARY_MARKER: u8 = 0xC0;
 const OPTIONAL_LIBRARY_MARKER: u8 = 0xC1;
+const PYTHON_MARKERS: &[&[u8]] = &[b"PYCD", b"PYSC"];
 
 pub const MAX_FILE_SIZE: usize = HEADER_SIZE + u16::MAX as usize + CHECKSUM_SIZE;
 pub const TYPE_REAL_LIST: u8 = 0x01;
@@ -259,6 +260,13 @@ impl Variable<'_> {
             (TYPE_APPVAR, [LIBRARY_MARKER, OPTIONAL_LIBRARY_MARKER, version, ..]) => Some(*version),
             _ => None,
         }
+    }
+
+    pub fn is_python(&self) -> bool {
+        self.kind == TYPE_APPVAR
+            && self
+                .body()
+                .is_some_and(|body| PYTHON_MARKERS.iter().any(|marker| body.starts_with(marker)))
     }
 }
 

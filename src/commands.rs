@@ -130,6 +130,16 @@ fn prepare(folder: &Path) -> Result<(Config, Release), Failure> {
     Ok((config, release))
 }
 
+pub fn check_local(folder: &Path) -> Result<(), Failure> {
+    let (_, release) = prepare(folder)?;
+    print!("{}", report::file_table(&release.files, explicit_role));
+    if release.problems.is_empty() {
+        Ok(())
+    } else {
+        Err(fail(&release.problems))
+    }
+}
+
 fn token(client: &Client, project: &str, lookup: Lookup) -> Result<Option<auth::Token>, Failure> {
     auth::find(client, project, &lookup).map_err(Failure::Error)
 }

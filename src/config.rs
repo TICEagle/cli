@@ -8,7 +8,7 @@ pub const CONFIG_FILE: &str = "ceagle.toml";
 pub const ROLES: &[&str] = &["main", "data", "dev"];
 pub const MAX_DESCRIPTION: usize = 200;
 const MAX_DEPENDENCIES: usize = 64;
-const MAX_SLUG: usize = 32;
+pub const MAX_SLUG: usize = 32;
 
 #[derive(Debug)]
 pub enum ConfigError {

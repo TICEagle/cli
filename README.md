@@ -8,7 +8,7 @@ cargo install --path .
 ```
 
 ## `ceagle.toml`
-Put a `ceagle.toml` in the root of your project:
+Put a `ceagle.toml` in the root of your project. `ceagle init` writes a first one for the calculator files in `bin/`, or in the current folder when there is no `bin/`, and `ceagle init --project mazerun` picks the slug when the folder name is not it:
 ```toml
 project = "mazerun"
 files   = ["bin/MAZERUN.8xp", "bin/MAZEPK*.8xv", "bin/MAZESAVE.8xv", "README.md"]

@@ -5,6 +5,7 @@ mod auth;
 mod commands;
 mod config;
 mod glob;
+mod init;
 mod name;
 mod release;
 mod report;
@@ -24,13 +25,15 @@ const EXIT_PROBLEMS: u8 = 2;
 const EXIT_UNDER_REVIEW: u8 = 3;
 const EXIT_REJECTED: u8 = 4;
 const EXIT_STILL_PROCESSING: u8 = 5;
-const USAGE: &str = "usage: ceagle validate [--version VERSION] [--notes FILE] [--api URL]
+const USAGE: &str = "usage: ceagle init [--project SLUG]
+       ceagle validate [--version VERSION] [--notes FILE] [--api URL]
        ceagle publish --version VERSION [--notes FILE] [--attestation FILE] [--api URL]
        ceagle checksums
        ceagle login
        ceagle logout
        ceagle --version
 
+ceagle init writes a starter ceagle.toml for the calculator files in bin/ or the current folder.
 ceagle reads ceagle.toml in the current folder. Tokens come from CEAGLE_TOKEN, the token saved
 by ceagle login, or GitHub Actions trusted publishing. --api or CEAGLE_API picks another server.
 ceagle checksums prints the sha256 and name of every release file, for a build attestation that
@@ -42,6 +45,7 @@ exit codes: 0 done, 1 error, 2 problems to fix, 3 under review, 4 rejected, 5 st
 enum Command {
     Help,
     Version,
+    Init(Option<String>),
     Validate(Options),
     Publish(Options),
     Checksums,
@@ -90,6 +94,16 @@ fn parse_command(arguments: &[String], default_api: String) -> Result<Command, S
     match first.as_str() {
         "help" | "--help" | "-h" => bare(Command::Help),
         "--version" | "-V" => bare(Command::Version),
+        "init" => match rest {
+            [] => Ok(Command::Init(None)),
+            [flag, value] if flag == "--project" => Ok(Command::Init(Some(value.clone()))),
+            [flag] => match flag.strip_prefix("--project=") {
+                Some(value) => Ok(Command::Init(Some(value.into()))),
+                None if flag == "--project" => Err("--project needs a value".into()),
+                None => Err(format!("unknown option {flag}")),
+            },
+            [flag, ..] => Err(format!("unknown option {flag}")),
+        },
         "validate" => {
             let options = parse_options(rest, default_api)?;
             if options.attestation.is_some() {
@@ -138,6 +152,7 @@ fn main() -> ExitCode {
             println!("ceagle {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
+        Command::Init(project) => init::init(folder, project),
         Command::Validate(options) => commands::validate(folder, &options, &lookup),
         Command::Publish(options) => commands::publish(folder, &options, &lookup, &waiting),
         Command::Checksums => commands::checksums(folder).map(|lines| print!("{lines}")),
@@ -180,6 +195,15 @@ mod tests {
             }))
         );
         assert_eq!(parse("checksums"), Ok(Command::Checksums));
+        assert_eq!(parse("init"), Ok(Command::Init(None)));
+        assert_eq!(
+            parse("init --project mazerun"),
+            Ok(Command::Init(Some("mazerun".into())))
+        );
+        assert_eq!(
+            parse("init --project=mazerun"),
+            Ok(Command::Init(Some("mazerun".into())))
+        );
         assert_eq!(parse(""), Ok(Command::Help));
         assert_eq!(parse("--version"), Ok(Command::Version));
         assert!(
@@ -204,6 +228,16 @@ mod tests {
             parse("login now")
                 .unwrap_err()
                 .contains("unexpected argument")
+        );
+        assert!(
+            parse("init --project")
+                .unwrap_err()
+                .contains("needs a value")
+        );
+        assert!(
+            parse("init --force")
+                .unwrap_err()
+                .contains("unknown option")
         );
         assert!(parse("deploy").unwrap_err().contains("unknown command"));
         assert!(
