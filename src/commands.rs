@@ -198,6 +198,9 @@ pub fn validate(folder: &Path, options: &Options, lookup: Lookup) -> Result<(), 
     if let Some(dependencies) = report::dependencies(&answer.dependencies) {
         println!("\n{dependencies}");
     }
+    if let Some(conflicts) = report::conflicts(&answer.conflicts) {
+        println!("\n{conflicts}");
+    }
     let problems: Vec<String> = answer
         .problems
         .unwrap_or_default()
@@ -277,6 +280,9 @@ pub fn publish(
             ApiError::Problems(problems) => fail(&problems),
             error => Failure::Error(format!("CEagle did not accept the release: {error}")),
         })?;
+    if let Some(conflicts) = report::conflicts(&accepted.conflicts) {
+        println!("{conflicts}");
+    }
     let page = format!("{}/p/{}", client.base(), config.project);
     let finished = wait(&client, &config.project, &token.value, accepted, waiting)?;
     outcome(&config.project, &page, finished, waiting)
@@ -397,7 +403,10 @@ mod tests {
     fn publishes_and_waits_until_published() {
         let root = project("published");
         let (base, server) = serve(vec![
-            (202, PROCESSING_JSON.into()),
+            (
+                202,
+                r#"{"version":"1.2.0","status":"processing","capabilities":null,"conflicts":[{"filename":"GDASH.8xp","name":"GDASH","type":"program","project":"other"}]}"#.into(),
+            ),
             (200, PROCESSING_JSON.into()),
             (
                 200,
@@ -558,7 +567,7 @@ mod tests {
     #[test]
     fn validate_runs_the_dry_run_and_ignores_the_missing_version() {
         let root = project("validate");
-        let clean = r#"{"version":"","libload_version":null,"files":[{"filename":"GDASH.8xp","role":"main"}],"dependencies":[],"problems":["the version is missing"]}"#;
+        let clean = r#"{"version":"","libload_version":null,"files":[{"filename":"GDASH.8xp","role":"main"}],"dependencies":[],"problems":["the version is missing"],"conflicts":[{"filename":"GDASH.8xp","name":"GDASH","type":"program","project":"other"}]}"#;
         let broken = r#"{"version":"1.0.0","files":[],"dependencies":[{"slug":"graphx","min_version":"1.0.0","min_libload_version":null,"auto":false}],"problems":["GDASH.8xp can't be the main file of a asm project"]}"#;
         let (base, server) = serve(vec![(200, clean.into()), (200, broken.into())]);
         assert_eq!(validate(&root, &options(&base, None), &with_token), Ok(()));

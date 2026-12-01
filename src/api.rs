@@ -39,12 +39,23 @@ impl fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+pub struct Conflict {
+    pub filename: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub project: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ReleaseResponse {
     pub version: String,
     pub status: String,
     pub capabilities: Option<Vec<String>>,
     pub reason: Option<String>,
+    #[serde(default)]
+    pub conflicts: Vec<Conflict>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -67,6 +78,8 @@ pub struct DryRunResponse {
     pub files: Vec<DryRunFile>,
     pub dependencies: Vec<DryRunDependency>,
     pub problems: Option<Vec<String>>,
+    #[serde(default)]
+    pub conflicts: Vec<Conflict>,
 }
 
 #[derive(Deserialize)]
@@ -475,6 +488,30 @@ mod tests {
             Err(ApiError::Refused { status: 502, .. })
         ));
         server.join().unwrap();
+    }
+
+    #[test]
+    fn reads_conflicts_when_the_server_sends_them() {
+        let old: ReleaseResponse =
+            serde_json::from_str(r#"{"version":"1.0.0","status":"published","capabilities":[]}"#)
+                .unwrap();
+        assert!(old.conflicts.is_empty());
+        let new: ReleaseResponse = serde_json::from_str(r#"{"version":"1.0.0","status":"processing","capabilities":null,"later":1,"conflicts":[{"filename":"GRAPHX.8xv","name":"GRAPHX","type":"appvar","project":"clibs"}]}"#).unwrap();
+        assert_eq!(
+            new.conflicts,
+            vec![Conflict {
+                filename: "GRAPHX.8xv".into(),
+                name: "GRAPHX".into(),
+                kind: "appvar".into(),
+                project: "clibs".into(),
+            }]
+        );
+        let dry_run: DryRunResponse = serde_json::from_str(r#"{"version":"","files":[],"dependencies":[],"problems":null,"conflicts":[{"filename":"A.8xp","name":"A","type":"program","project":"other"}]}"#).unwrap();
+        assert_eq!(dry_run.conflicts.len(), 1);
+        let older: DryRunResponse =
+            serde_json::from_str(r#"{"version":"","files":[],"dependencies":[],"problems":null}"#)
+                .unwrap();
+        assert!(older.conflicts.is_empty());
     }
 
     #[test]

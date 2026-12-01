@@ -1,4 +1,7 @@
-use crate::{api::DryRunDependency, release::LocalFile};
+use crate::{
+    api::{Conflict, DryRunDependency},
+    release::LocalFile,
+};
 
 const KIB: usize = 1024;
 const CAPABILITY_LABELS: &[(&str, &str)] = &[
@@ -89,6 +92,19 @@ pub fn dependencies(list: &[DryRunDependency]) -> Option<String> {
     (!described.is_empty()).then(|| format!("Dependencies: {}", described.join("; ")))
 }
 
+pub fn conflicts(list: &[Conflict]) -> Option<String> {
+    let warnings: Vec<String> = list
+        .iter()
+        .map(|conflict| {
+            format!(
+                "Warning: {} ({}) in {} has the same name as a variable from {}. A calculator holds only one of them.",
+                conflict.name, conflict.kind, conflict.filename, conflict.project
+            )
+        })
+        .collect();
+    (!warnings.is_empty()).then(|| warnings.join("\n"))
+}
+
 pub fn capabilities(names: &[String]) -> String {
     if names.is_empty() {
         return "Capabilities: none".into();
@@ -121,6 +137,21 @@ mod tests {
             "Capabilities: Uses USB, Deletes variables, future_thing"
         );
         assert_eq!(capabilities(&[]), "Capabilities: none");
+    }
+
+    #[test]
+    fn warns_about_each_conflict() {
+        let conflict = Conflict {
+            filename: "GRAPHX.8xv".into(),
+            name: "GRAPHX".into(),
+            kind: "appvar".into(),
+            project: "clibs".into(),
+        };
+        assert_eq!(
+            conflicts(&[conflict]),
+            Some("Warning: GRAPHX (appvar) in GRAPHX.8xv has the same name as a variable from clibs. A calculator holds only one of them.".into())
+        );
+        assert_eq!(conflicts(&[]), None);
     }
 
     #[test]
